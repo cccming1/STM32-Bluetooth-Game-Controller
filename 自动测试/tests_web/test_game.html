@@ -1,0 +1,56 @@
+<!DOCTYPE html><meta charset="utf-8"><pre id="out">running</pre>
+<script src="../../网页/森林快跑游戏/game_core.js"></script>
+<script>
+const out = [], R = RunnerRules, STEP = 1 / 120;
+const check = (name, ok, info = '') => out.push((ok ? 'ok ' : 'FAIL ') + name + (info === '' ? '' : ' [' + info + ']'));
+const rng = seed => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const still = { steer: 0, fire: false };
+const bare = () => { const g = new RunnerGame(rng(5)); g.nextRow = 1e9; return g; };
+const run = (g, s, input = still) => { for (let i = 0; i < s * 120 && !g.dead; i++) g.step(STEP, input); return g; };
+const count = (g, type) => g.events.filter(e => e.type === type).length;
+try {
+  let g = run(new RunnerGame(rng(1)), 20); check('doing nothing ends the run at the first monster', g.dead === 'monster', g.dist.toFixed(0) + ' m');
+  g = bare(); g.jump(); let top = 0, air = 0; for (let i = 0; i < 240; i++) { g.step(STEP, still); top = Math.max(top, g.y); if (g.y > 0) air += STEP; }
+  check('jump height and air time', top > 2.2 && top < 2.4 && Math.abs(air - R.AIR_TIME) < 0.03, top.toFixed(2) + ' m, ' + air.toFixed(2) + ' s');
+  g = bare(); g.jump(); run(g, 0.4); g.jump(); run(g, 0.3); check('no double jump', count(g, 'jump') === 1);
+  g = bare(); g.jump(); run(g, 0.75); g.jump(); run(g, 0.3); check('early press jumps on landing', count(g, 'jump') === 2);
+  g = run(bare(), 3, { steer: 1, fire: false }); check('road edge stops, no crash', g.x === R.EDGE && !g.dead);
+  g = run(bare(), 1, { steer: .3, fire: false }); const slow = g.x; g = run(bare(), 1, { steer: .6, fire: false }); check('more tilt moves faster', g.x > slow * 1.5 && slow > 0);
+
+  g = bare(); g.monster(20, 0.5); run(g, 3, { steer: 0, fire: true }); check('shot kills monster and scores 50', !g.dead && g.kills === 1 && g.score === Math.floor(g.dist) + 50);
+  g = bare(); g.monster(20, 2.6); run(g, 1, { steer: 0, fire: true }); check('shot goes straight and can miss', g.kills === 0);
+  g = bare(); g.log(20, -2, 2); run(g, 5, { steer: 0, fire: true }); check('shots never clear a log', g.dead === 'log' && g.kills === 0 && count(g, 'block') > 2);
+  g = bare(); g.log(14, -3.9, 3.9); g.monster(16, 0); run(g, 0.9, { steer: 0, fire: true }); check('log shields the monster behind it', g.kills === 0);
+  g = bare(); g.tapFire(); run(g, 0.5); check('short tap fires once', count(g, 'fire') === 1);
+  g = bare(); run(g, 2, { steer: 0, fire: true }); check('held fire repeats', count(g, 'fire') === 10, count(g, 'fire'));
+
+  const leap = (add, seconds = 4) => { const g = bare(); add(g); while (g.things[0].d > g.speed * R.AIR_TIME / 2) g.step(STEP, still); g.jump(); run(g, seconds); return g; };
+  g = leap(g => g.monster(20, 0)); check('jumping over a monster: safe, no kill, no bonus', !g.dead && g.kills === 0 && g.score === Math.floor(g.dist));
+  g = leap(g => g.log(20, -3.9, 3.9)); check('jumping a full-width log is safe', !g.dead);
+  g = bare(); g.monster(20, 0); while (g.things[0].d > g.speed * (R.AIR_TIME - .02)) g.step(STEP, still); g.jump(); run(g, 2); check('landing on a monster ends the run', g.dead === 'monster');
+  for (const steer of [-1, 1]) { g = bare(); g.log(20, -3.9, 3.9); run(g, 5, { steer, fire: false }); check('full-width log cannot be passed at edge ' + steer, g.dead === 'log'); }
+
+  // Every spawned row must be passable, also at top speed.
+  let deaths = 0, far = 0, gap = 9, seen = { one: 0, two: 0, short: 0, mixed: 0, full: 0 }, roundable = true, inside = true;
+  for (let seed = 1; seed <= 60; seed++) {
+    g = new RunnerGame(rng(seed * 7919)); let lastRow = null, lastTime = 0;
+    while (!g.dead && g.dist < 5000) {
+      const ahead = g.things.filter(t => t.d > 0.7).sort((a, b) => a.d - b.d)[0];
+      if (ahead && g.y === 0 && ahead.d <= g.speed * R.AIR_TIME / 2) g.jump();
+      const n = g.rows; g.step(STEP, still);
+      if (g.rows > n) { const last = g.things.filter(t => Math.abs(t.d - g.things[g.things.length - 1].d) < .01), logs = last.filter(t => t.kind === 'log'), mon = last.length - logs.length;
+        if (logs[0]?.full) seen.full++; else if (logs.length && mon) seen.mixed++; else if (logs.length) seen.short++; else if (mon > 1) seen.two++; else seen.one++;
+        for (const l of logs) { if (!l.full && Math.max(l.a + R.EDGE - R.BODY, R.EDGE - R.BODY - l.b) < 1) roundable = false; if (l.a < -R.ROAD || l.b > R.ROAD) inside = false; }
+        for (const t of last) if (t.kind === 'monster' && Math.abs(t.home) + t.sway > R.EDGE) inside = false; }
+      const row = g.things.filter(t => Math.abs(t.d) < .1)[0]; if (row && g.time - lastTime > .3) { if (lastTime) gap = Math.min(gap, g.time - lastTime); lastTime = g.time; }
+    }
+    if (g.dead) deaths++; far = Math.max(far, g.speed);
+  }
+  check('60 random 5 km runs: never an impossible row', deaths === 0, 'deaths ' + deaths + ', top speed ' + far.toFixed(1) + ' m/s');
+  check('rows leave time to land and jump again', gap > R.AIR_TIME + .15, gap.toFixed(2) + ' s');
+  check('short logs can always be walked around', roundable); check('everything spawns on the road', inside);
+  check('all row types appear', Object.values(seen).every(n => n > 100), JSON.stringify(seen));
+  g = new RunnerGame(rng(3)); g.update(5, still); check('a long pause cannot skip ahead', g.time <= .26);
+} catch (e) { out.push('FAIL exception ' + e.stack); }
+document.getElementById('out').textContent = out.join('\n') + '\nDONE ' + out.filter(s => s.startsWith('FAIL')).length + ' failed of ' + out.length; fetch('/result/test_game.html', { method: 'POST', body: document.getElementById('out').textContent });
+</script>

@@ -1,0 +1,50 @@
+<!DOCTYPE html><meta charset="utf-8"><pre id="out">running</pre><iframe id="f" width="1280" height="720" src="/网页/森林快跑游戏/game.html"></iframe>
+<script>
+const out = [], check = (n, ok, info = '') => out.push((ok ? 'ok ' : 'FAIL ') + n + (info === '' ? '' : ' [' + info + ']'));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+document.getElementById('f').onload = async () => { const w = document.getElementById('f').contentWindow, d = w.document, $ = id => d.getElementById(id); try {
+  const errors = []; w.addEventListener('error', e => errors.push(e.message)); w.addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
+  const { app, pad, view, keys } = w.forest, until = async (f, ms = 6000) => { for (let t = 0; t < ms; t += 10) { if (f()) return true; await sleep(10); } return false; };
+  const key = (type, code) => w.dispatchEvent(new w.KeyboardEvent(type, { code, bubbles: true })), tap = async c => { key('keydown', c); await sleep(40); key('keyup', c); };
+  const visible = id => !$(id).closest('[hidden]'), shown = text => visible('title') && $('title').textContent === text, empty = () => { app.game.nextRow = 1e9; app.game.things = []; };
+  // Fake pad speaking the firmware text format.
+  const fake = { on: true, pong: true, picks: 0, s: { x: 0, j: 0, f: 0, p: 0, r: 0 } }; let tx;
+  const notify = s => { tx.value = new w.DataView(new w.TextEncoder().encode(s + '\r\n').buffer); tx.dispatchEvent(new w.Event('characteristicvaluechanged')); };
+  const frame = () => { const s = fake.s, n = Math.abs(s.x); return `X${s.x < 0 ? '-' : '+'}${String(n).padStart(3, '0')}Y+000J${s.j}F${s.f}P${s.p}R${s.r}`; };
+  const rx = { properties: { write: true }, writeValueWithResponse: async b => { const c = new TextDecoder().decode(b).trim(); if (c === 'HI' && fake.pong) notify('PONG'); if (c === 'STREAM') { notify('OK STREAM'); fake.streaming = true; } } };
+  const dev = new w.EventTarget(); dev.gatt = { connected: false, connect: async () => { if (fake.refuse) throw new w.DOMException('x', 'NetworkError'); dev.gatt.connected = true; tx = new w.EventTarget(); tx.startNotifications = async () => {}; return { getPrimaryService: async () => ({ getCharacteristic: async id => id === w.MotionPadProtocol.WRITE ? rx : tx }) }; }, disconnect: () => { dev.gatt.connected = false; fake.streaming = false; dev.dispatchEvent(new w.Event('gattserverdisconnected')); } };
+  setInterval(() => { if (fake.streaming && fake.on) notify(frame()); }, 100); const set = s => { Object.assign(fake.s, s); if (fake.streaming && fake.on) notify(frame()); };
+  Object.defineProperty(w.navigator, 'bluetooth', { configurable: true, value: { requestDevice: async () => { fake.picks++; return dev; } } });
+  await until(() => visible('connect') && !$('connect').disabled);
+  check('menu is shown first', shown('森林快跑') && app.mode === 'menu');
+
+  // Keyboard only
+  await tap('Space'); check('space starts a run, panel closes', app.mode === 'play' && !visible('title')); empty();
+  key('keydown', 'ArrowRight'); await sleep(400); check('right arrow moves right', app.game.x > 1, app.game.x.toFixed(2)); key('keyup', 'ArrowRight'); await sleep(300); const x1 = app.game.x; await sleep(200); check('releasing stops', Math.abs(app.game.x - x1) < .05);
+  key('keydown', 'ArrowLeft'); await sleep(400); check('left arrow moves left', app.game.x < x1 - 1); key('keyup', 'ArrowLeft');
+  await tap('Space'); check('space jumps', app.game.y > 0 || app.game.vy > 0); await tap('KeyF'); check('F shoots', app.game.bullets.length > 0 && app.game.bullets[0].y > .9);
+  await until(() => app.game.y === 0); await tap('KeyP'); check('P pauses', await until(() => shown('暂停'))); const d1 = app.game.dist; await sleep(500); check('nothing moves while paused', app.game.dist === d1);
+  await tap('KeyP'); check('resume counts down first', await until(() => app.mode === 'count') && !$('count').hidden && app.game.dist === d1); check('then continues', await until(() => app.mode === 'play' && app.game.dist > d1));
+  app.best = 0; app.game.log(6, -3.9, 3.9); check('one crash ends the run', await until(() => app.mode === 'over')); check('score panel and new record', await until(() => shown('新纪录！')) && Number($('big').textContent) === app.game.score && app.best === app.game.score);
+  $('go').click(); await sleep(50); check('play again restarts from zero', app.mode === 'play' && app.game.dist < 5 && app.game.kills === 0); empty();
+  app.best = 1e6; app.game.monster(6, app.game.x); await until(() => shown('撞到怪物了')); check('crash names the cause', shown('撞到怪物了'));
+
+  // Pad
+  $('connect').click(); check('pad connects', await until(() => pad.connected && !app.busy && pad.mode === 'STREAM')); check('asks for ZERO', await until(() => $('status').textContent.includes('ZERO')));
+  set({ r: 1 }); await sleep(50); set({ j: 1 }); check('A starts the next run', await until(() => app.mode === 'play' && app.usingPad)); set({ j: 0 }); empty();
+  set({ x: 3 }); await sleep(600); check('small tilt is ignored', Math.abs(app.game.x) < .05, app.game.x.toFixed(2)); set({ x: 14 }); await sleep(400); const half = app.game.vx; set({ x: 40 }); await sleep(300); check('tilting further moves faster', app.game.vx > half * 1.5 || app.game.x === w.RunnerRules.EDGE, half.toFixed(1));
+  set({ x: -30 }); await sleep(400); check('tilting left moves left', app.game.vx < -6); set({ x: 0 }); await sleep(400);
+  set({ j: 1 }); await sleep(30); check('A jumps', app.game.y > 0); await sleep(1500); check('holding A jumps only once', app.game.y === 0); set({ j: 0 });
+  notify(frame().replace('F0', 'F1')); notify(frame()); await sleep(60); check('tap shorter than a frame still shoots', app.game.bullets.length === 1); set({ f: 1 }); await sleep(700); check('holding B keeps shooting', app.game.bullets.length >= 3); set({ f: 0 });
+  set({ p: 1 }); check('pad PAUSE pauses', await until(() => app.mode === 'pause' && $('text').textContent.includes('RESUME'))); set({ p: 0 }); check('pad RESUME continues', await until(() => app.mode === 'play'));
+  set({ x: 30 }); fake.on = false; check('lost signal pauses', await until(() => shown('手柄信号中断'), 1500)); const d2 = app.game.dist, x2 = app.game.x; await sleep(300); check('player does not drift', app.game.dist === d2 && app.game.x === x2); set({ x: 0 }); fake.on = true; check('signal back resumes by itself', await until(() => app.mode === 'play'));
+  const score = app.game.score, picks = fake.picks; dev.gatt.disconnect(); check('disconnect pauses', await until(() => shown('手柄断开了')) && visible('connect') && visible('keyboard'));
+  fake.refuse = true; $('connect').click(); check('failed reconnect is explained', await until(() => $('status').textContent.includes('蓝牙连接失败')) && app.mode === 'pause'); fake.refuse = false;
+  $('connect').click(); check('reconnect continues the same run without the chooser', await until(() => app.mode === 'play') && app.game.score >= score && fake.picks === picks);
+  dev.gatt.disconnect(); await until(() => visible('keyboard')); $('keyboard').click(); check('can continue on keyboard', await until(() => app.mode === 'play') && !app.usingPad);
+  $('sense').querySelector('[data-tilt="18"]').click(); check('sensitivity is saved', app.fullTilt === 18 && w.localStorage.getItem('forest-tilt') === '18');
+  const g = w.forest.art, canvas = $('game'); check('canvas fills the window', canvas.getBoundingClientRect().width >= 1270 && canvas.getBoundingClientRect().height >= 715);
+  check('no script errors', errors.length === 0, errors.join(' | '));
+} catch (e) { out.push('FAIL exception ' + e.stack); }
+document.getElementById('out').textContent = out.join('\n') + '\nDONE ' + out.filter(s => s.startsWith('FAIL')).length + ' failed of ' + out.length; fetch('/result/test_game_ui.html', { method: 'POST', body: document.getElementById('out').textContent }); document.title = 'done'; };
+</script>

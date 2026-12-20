@@ -1,0 +1,24 @@
+# Generated build files; stable binaries are kept in 固件/
+/Debug/
+/Release/
+
+# Local Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# macOS and editor caches
+.DS_Store
+.AppleDouble
+._*
+.metadata/
+*.swp
+*.tmp
+
+# Keep machine-specific configuration, debug symbols and local logs private
+/Bluetooth Game Controller.launch
+/固件/BGC_STABLE8-R4.elf
+/文档/Bluetooth_Game_Controller_Handover.md
+/文档/DEVELOPMENT_LOG.md
+/文档/PROJECT_STATUS.md
