@@ -1,23 +1,31 @@
-# 蓝牙操作调试输出
+# BLE Controller Text Protocol
 
-通过 ATK-BLE02 透传，用文字命令查看手柄操作。每次连接默认不输出，断开后自动停止，重连需重新发命令。
+ATK-BLE02 provides transparent UART transport for text commands. Every connection
+starts silent. Disconnection stops output; send a mode command after reconnecting.
 
-| 命令（大小写均可） | 作用 |
+| Command (case-insensitive) | Behavior |
 |---|---|
-| `HI` / `HELLO` | 回 `PONG`，由 ble.c 处理 |
-| `STATUS` | 回一行当前状态 |
-| `EVENT` | 先回一行当前状态，之后仅在 J/F/P/R 变化时输出；单独倾斜不输出 |
-| `STREAM` | 约每 100ms 一行，J/F/P/R 变化时立即加发一行 |
-| `STOP` | 停止输出 |
+| `HI` / `HELLO` | Reply `PONG`, handled by `ble.c` |
+| `STATUS` | Send one current state line |
+| `EVENT` | Send current state, then only on J/F/P/R changes; tilt alone sends nothing |
+| `STREAM` | Send about every 100ms, plus immediate lines on J/F/P/R changes |
+| `STOP` | Stop automatic output |
 
-状态行：`X+012Y-005J1F0P0R1`
+Example state: `X+012Y-005J1F0P0R1`.
 
-- X/Y：整数度，与屏幕 TILT X/Y 同源；姿态无效时为 +000。与 USART1 的 Roll/Pitch 不是同一算法。
-- J/F：JUMP/FIRE 有效按下。未归零、暂停、姿态无效时固件屏蔽为 0，屏幕边框仍会变白。
-- P：1=已暂停。R：1=已归零且姿态有效。
+- X/Y: signed integer degrees, from the same tilt calculation as screen TILT X/Y.
+  Invalid attitude reports +000. These are not USART1 Euler Roll/Pitch values.
+- J/F: effective JUMP/FIRE state. Before calibration, while paused, or with invalid
+  IMU data, firmware forces them to 0; touch feedback can still turn the pad border white.
+- P: 1 means paused. R: 1 means calibrated with a valid current pose.
 
-命令回复为 `OK EVENT`、`OK STREAM`、`OK STOP`，不认识的命令回 `ERR UNKNOWN CMD`。
-状态行和这些回复都固定 20 字节（回复用空格补齐，含 CRLF），等于模块默认包长，目的是避开模块默认 100ms 串口打包等待；实际延迟尚未测量。`PONG` 仍为 6 字节，STREAM 期间发 HI 可能使后续分包错位，调延迟时先避免。
+Acknowledgements are `OK EVENT`, `OK STREAM`, and `OK STOP`; unknown commands
+receive `ERR UNKNOWN CMD`. State lines and these replies occupy exactly 20 bytes,
+including CRLF; replies are space-padded. This matches the default module packet
+length to avoid the default approximately 100ms UART packing wait. Actual wireless
+latency has not been measured. PONG remains 6 bytes: sending HI during STREAM can
+shift module packet alignment, so avoid it during latency measurements.
 
-没有序号和校验，供调试使用。发送失败 50ms 后重试。`BLE_Send` 成功只表示已交给模块，不代表电脑收到。
-主机测试：`python3 自动测试/test_link_host.py`。
+The debugging format has no sequence number or application checksum. Failed sends
+retry after 50ms. `BLE_Send` success means data reached the module UART, not that
+the computer received it. Host test: `python3 tests/test_link_host.py`.

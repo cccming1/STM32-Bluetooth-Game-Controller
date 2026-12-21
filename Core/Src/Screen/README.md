@@ -14,7 +14,7 @@ PG12 CS, PG0 RS/A10, PD5 WR, PD4 RD, PB0 backlight;
 data PD14/15/0/1, PE7..15, PD8..10.
 Touch PB1 SCL, PF9 SDA, PF10 INT, PF11 RESET.
 PC6/PC7 remain IMU; PB10/PB11 and PA4/PA15 remain BLE.
-Do not add a second FSMC initializer. Clock switches from generated HSI baseline to internal PLL 64MHz before peripheral initialization.
+Do not add a second FSMC initializer. Current runtime uses internal HSI at 8MHz; the earlier 64MHz experiment was reverted.
 
 controller_ui.c draws two neon pads, a central circular attitude indicator,
 Bluetooth status and local PAUSE/RESUME. ZERO appears only before IMU_IsZeroed.
@@ -25,17 +25,17 @@ cannot recalibrate. Calibration is locked in the IMU API as well as the UI.
 Both pads can be held simultaneously. Utility actions are edge-triggered.
 Touch errors clear actions; no new touch sample for 250ms clears held states.
 HAL_BUSY alone is not treated as a release. IMU invalid/paused/not-calibrated
-states suppress ControllerUI_Buttons. There is no PC game protocol yet.
+states suppress ControllerUI_Buttons. Effective inputs are sent through the text protocol in Core/Src/Link.
 
 Static shapes are drawn once; dynamic dot erases only its old patch and restores
 crosshair lines. Numeric text uses a small RGB565 row buffer, not a framebuffer.
 No full-screen redraw on each loop. controller_font.c contains an 8x16 bold ASCII
-atlas derived from DejaVu Sans Mono Bold; license in 文档/fonts/LICENSE_DEJAVU.
+atlas derived from DejaVu Sans Mono Bold; license in docs/fonts/LICENSE_DEJAVU.
 
 USART1 screen logging remains disabled with SCREEN_UART_LOG_ENABLED=0.
 screen_tiles.c/.h remain unused historical bring-up files, not the default UI.
 
-Tests: 自动测试/test_controller_host.py uses the actual UI/drawing code against an
+Tests: tests/test_controller_host.py uses the actual UI/drawing code against an
 800x480 framebuffer. It checks bounds, transform, simultaneous pads, failed/successful
 ZERO, disappearing hit target, recentering, pause and error/stale input releases.
 Physical latency, actual multi-touch frames and display scan direction still need

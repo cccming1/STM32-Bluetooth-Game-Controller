@@ -1,19 +1,19 @@
 /**
  ****************************************************************************************************
  * @file        atk_md0430.c
- * @author      正点原子团队(ALIENTEK)
+ * @author      ALIENTEK team
  * @version     V1.0
  * @date        2022-06-21
- * @brief       ATK-MD0430模块驱动代码
- * @license     Copyright (c) 2020-2032, 广州市星翼电子科技有限公司
+ * @brief       ATK-MD0430 module driver implementation
+ * @license     Copyright (c) 2020-2032, Guangzhou Xingyi Electronic Technology Co., Ltd.
  ****************************************************************************************************
  * @attention
  *
- * 实验平台:正点原子 STM32F103开发板
- * 在线视频:www.yuanzige.com
- * 技术论坛:www.openedv.com
- * 公司网址:www.alientek.com
- * 购买地址:openedv.taobao.com
+ * Target platform: ALIENTEK STM32F103 development board
+ * Video tutorials:www.yuanzige.com
+ * Technical forum:www.openedv.com
+ * Company website:www.alientek.com
+ * Store:openedv.taobao.com
  *
  ****************************************************************************************************
  */
@@ -23,12 +23,12 @@
 #include "atk_md0430_fsmc.h"
 #include "screen_port.h"
 
-/* ATK-MD0430模块LCD驱动器ID */
+/* ATK-MD0430 module LCD driver ID */
 static uint16_t screen_detected_id;
 #define ATK_MD0430_CHIP_ID1         0x5510
 #define ATK_MD0430_CHIP_ID2         0x9806
 
-/* ATK-MD0430模块LCD扫描方向 */
+/* ATK-MD0430 module LCD scan direction */
 #define ATK_MD0430_SCAN_DIR_L2R_U2D (0x0000)
 #define ATK_MD0430_SCAN_DIR_L2R_D2U (0x0080)
 #define ATK_MD0430_SCAN_DIR_R2L_U2D (0x0040)
@@ -38,29 +38,29 @@ static uint16_t screen_detected_id;
 #define ATK_MD0430_SCAN_DIR_D2U_L2R (0x00A0)
 #define ATK_MD0430_SCAN_DIR_D2U_R2L (0x00E0)
 
-/* ATK-MD0430模块状态数据结构体 */
+/* ATK-MD0430 module status structure */
 static struct
 {
-    uint16_t chip_id;                   /* 驱动器ID */
-    uint16_t width;                     /* LCD宽度 */
-    uint16_t height;                    /* LCD高度 */
-    atk_md0430_lcd_scan_dir_t scan_dir; /* LCD扫描方向 */
-    atk_md0430_lcd_disp_dir_t disp_dir; /* LCD显示方向 */
+    uint16_t chip_id;                   /* driver ID */
+    uint16_t width;                     /* LCD width */
+    uint16_t height;                    /* LCD height */
+    atk_md0430_lcd_scan_dir_t scan_dir; /* LCD scan direction */
+    atk_md0430_lcd_disp_dir_t disp_dir; /* LCD display orientation */
 } g_atk_md0430_sta = {0};
 
 /**
- * @brief       ATK-MD0430模块硬件初始化
- * @param       无
- * @retval      无
+ * @brief       ATK-MD0430 module hardware initialization
+ * @param       None
+ * @retval      None
  */
 static void atk_md0430_hw_init(void)
 {
     GPIO_InitTypeDef gpio_init_struct = {0};
     
-    /* 使能时钟 */
+    /* Enable peripheral clock */
     ATK_MD0430_BL_GPIO_CLK_ENABLE();
     
-    /* 初始化BL引脚 */
+    /* Initialize backlight pin */
     gpio_init_struct.Pin    = ATK_MD0430_BL_GPIO_PIN;
     gpio_init_struct.Mode   = GPIO_MODE_OUTPUT_PP;
     gpio_init_struct.Pull   = GPIO_PULLUP;
@@ -71,9 +71,9 @@ static void atk_md0430_hw_init(void)
 }
 
 /**
- * @brief       获取ATK-MD0430模块驱动器ID
- * @param       无
- * @retval      无
+ * @brief       Get ATK-MD0430 module driver ID
+ * @param       None
+ * @retval      None
  */
 static inline uint16_t atk_md0430_get_chip_id(void)
 {
@@ -92,7 +92,7 @@ static inline uint16_t atk_md0430_get_chip_id(void)
 
     if (chip_id != ATK_MD0430_CHIP_ID1)
     {
-        /* 尝试获取ID2 */
+        /* Try reading ID2 */
         atk_md0430_fsmc_write_cmd(0XD3);
         chip_id = atk_md0430_fsmc_read_dat();
         chip_id = atk_md0430_fsmc_read_dat();
@@ -104,9 +104,9 @@ static inline uint16_t atk_md0430_get_chip_id(void)
 }
 
 /**
- * @brief       ATK-MD0430模块寄存器初始化
- * @param       无
- * @retval      无
+ * @brief       ATK-MD0430 module register initialization
+ * @param       None
+ * @retval      None
  */
 static void atk_md0430_reg_init(void)
 {
@@ -641,9 +641,9 @@ static void atk_md0430_reg_init(void)
 }
 
 /**
- * @brief       设置ATK-MD0430模块列地址
- * @param       无
- * @retval      无
+ * @brief       Set ATK-MD0430 module column address
+ * @param       None
+ * @retval      None
  */
 static void atk_md0430_set_column_address(uint16_t sc, uint16_t ec)
 {
@@ -669,9 +669,9 @@ static void atk_md0430_set_column_address(uint16_t sc, uint16_t ec)
 }
 
 /**
- * @brief       设置ATK-MD0430模块页地址
- * @param       无
- * @retval      无
+ * @brief       Set ATK-MD0430 module page address
+ * @param       None
+ * @retval      None
  */
 static void atk_md0430_set_page_address(uint16_t sp, uint16_t ep)
 {
@@ -697,9 +697,9 @@ static void atk_md0430_set_page_address(uint16_t sp, uint16_t ep)
 }
 
 /**
- * @brief       开始写ATK-MD0430模块显存
- * @param       无
- * @retval      无
+ * @brief       Begin writing ATK-MD0430 module display memory
+ * @param       None
+ * @retval      None
  */
 static void atk_md0430_start_write_memory(void)
 {
@@ -714,9 +714,9 @@ static void atk_md0430_start_write_memory(void)
 }
 
 /**
- * @brief       开始读ATK-MD0430模块显存
- * @param       无
- * @retval      无
+ * @brief       Begin reading ATK-MD0430 module display memory
+ * @param       None
+ * @retval      None
  */
 static void atk_md0430_start_read_memory(void)
 {
@@ -731,9 +731,9 @@ static void atk_md0430_start_read_memory(void)
 }
 
 /**
- * @brief       平方函数，x^y
- * @param       x: 底数
- *              y: 指数
+ * @brief       Power function, x^y
+ * @param       x: base
+ *              y: exponent
  * @retval      x^y
  */
 static uint32_t atk_md0430_pow(uint8_t x, uint8_t y)
@@ -750,10 +750,10 @@ static uint32_t atk_md0430_pow(uint8_t x, uint8_t y)
 }
 
 /**
- * @brief       ATK-MD0430模块初始化
- * @param       无
- * @retval      ATK_MD0430_EOK  : ATK_MD0430模块初始化成功
- *              ATK_MD0430_ERROR: ATK_MD0430模块初始化失败
+ * @brief       ATK-MD0430 module initialization
+ * @param       None
+ * @retval      ATK_MD0430_EOK  : ATK_MD0430 module initialization succeeded
+ *              ATK_MD0430_ERROR: ATK_MD0430 module initialization failed
  */
 uint8_t atk_md0430_init(void)
 {
@@ -762,10 +762,10 @@ uint8_t atk_md0430_init(void)
     uint8_t ret;
 #endif
     
-    atk_md0430_hw_init();               /* ATK-MD0430模块硬件初始化 */
-    atk_md0430_fsmc_init();             /* ATK-MD0430模块FSMC接口初始化 */
+    atk_md0430_hw_init();               /* ATK-MD0430 module hardware initialization */
+    atk_md0430_fsmc_init();             /* ATK-MD0430 module FSMC interface initialization */
     chip_id = atk_md0430_get_chip_id();
-    screen_detected_id = chip_id; /* 获取ATK-MD0430模块驱动器ID */
+    screen_detected_id = chip_id; /* Get ATK-MD0430 module driver ID */
     if ((chip_id != ATK_MD0430_CHIP_ID1) && (chip_id != ATK_MD0430_CHIP_ID2))
     {
         return ATK_MD0430_ERROR;
@@ -793,9 +793,9 @@ uint8_t atk_md0430_init(void)
 }
 
 /**
- * @brief       获取ATK-MD0430模块LCD宽度
- * @param       无
- * @retval      ATK-MD0430模块LCD宽度
+ * @brief       Get ATK-MD0430 module LCD width
+ * @param       None
+ * @retval      ATK-MD0430 module LCD width
  */
 uint16_t atk_md0430_get_lcd_width(void)
 {
@@ -803,9 +803,9 @@ uint16_t atk_md0430_get_lcd_width(void)
 }
 
 /**
- * @brief       获取ATK-MD0430模块LCD高度
- * @param       无
- * @retval      ATK-MD0430模块LCD高度
+ * @brief       Get ATK-MD0430 module LCD height
+ * @param       None
+ * @retval      ATK-MD0430 module LCD height
  */
 uint16_t atk_md0430_get_lcd_height(void)
 {
@@ -813,9 +813,9 @@ uint16_t atk_md0430_get_lcd_height(void)
 }
 
 /**
- * @brief       开启ATK-MD0430模块LCD背光
- * @param       无
- * @retval      无
+ * @brief       Enable ATK-MD0430 module LCD backlight
+ * @param       None
+ * @retval      None
  */
 void atk_md0430_backlight_on(void)
 {
@@ -823,9 +823,9 @@ void atk_md0430_backlight_on(void)
 }
 
 /**
- * @brief       关闭ATK-MD0430模块LCD背光
- * @param       无
- * @retval      无
+ * @brief       Disable ATK-MD0430 module LCD backlight
+ * @param       None
+ * @retval      None
  */
 void atk_md0430_backlight_off(void)
 {
@@ -833,9 +833,9 @@ void atk_md0430_backlight_off(void)
 }
 
 /**
- * @brief       开启ATK-MD0430模块LCD显示
- * @param       无
- * @retval      无
+ * @brief       Enable ATK-MD0430 module LCD display
+ * @param       None
+ * @retval      None
  */
 void atk_md0430_display_on(void)
 {
@@ -850,9 +850,9 @@ void atk_md0430_display_on(void)
 }
 
 /**
- * @brief       关闭ATK-MD0430模块LCD显示
- * @param       无
- * @retval      无
+ * @brief       Disable ATK-MD0430 module LCD display
+ * @param       None
+ * @retval      None
  */
 void atk_md0430_display_off(void)
 {
@@ -867,18 +867,18 @@ void atk_md0430_display_off(void)
 }
 
 /**
- * @brief       设置ATK-MD0430模块LCD扫描方向
- * @param       scan_dir: ATK_MD0430_LCD_SCAN_DIR_L2R_U2D: 从左到右，从上到下
- *                        ATK_MD0430_LCD_SCAN_DIR_L2R_D2U: 从左到右，从下到上
- *                        ATK_MD0430_LCD_SCAN_DIR_R2L_U2D: 从右到左，从上到下
- *                        ATK_MD0430_LCD_SCAN_DIR_R2L_D2U: 从右到左，从下到上
- *                        ATK_MD0430_LCD_SCAN_DIR_U2D_L2R: 从上到下，从左到右
- *                        ATK_MD0430_LCD_SCAN_DIR_U2D_R2L: 从上到下，从右到左
- *                        ATK_MD0430_LCD_SCAN_DIR_D2U_L2R: 从下到上，从左到右
- *                        ATK_MD0430_LCD_SCAN_DIR_D2U_R2L: 从下到上，从右到左
- * @retval      ATK_MD0430_EOK   : 设置ATK-MD0430模块LCD扫描方向成功
- *              ATK_MD0430_ERROR : 设置ATK-MD0430模块LCD扫描方向失败
-*               ATK_MD0430_EINVAL: 传入参数错误
+ * @brief       Set ATK-MD0430 module LCD scan direction
+ * @param       scan_dir: ATK_MD0430_LCD_SCAN_DIR_L2R_U2D: left to right, top to bottom
+ *                        ATK_MD0430_LCD_SCAN_DIR_L2R_D2U: left to right, bottom to top
+ *                        ATK_MD0430_LCD_SCAN_DIR_R2L_U2D: right to left, top to bottom
+ *                        ATK_MD0430_LCD_SCAN_DIR_R2L_D2U: right to left, bottom to top
+ *                        ATK_MD0430_LCD_SCAN_DIR_U2D_L2R: top to bottom, left to right
+ *                        ATK_MD0430_LCD_SCAN_DIR_U2D_R2L: top to bottom, right to left
+ *                        ATK_MD0430_LCD_SCAN_DIR_D2U_L2R: bottom to top, left to right
+ *                        ATK_MD0430_LCD_SCAN_DIR_D2U_R2L: bottom to top, right to left
+ * @retval      ATK_MD0430_EOK   : Set ATK-MD0430 module LCD scan direction succeeded
+ *              ATK_MD0430_ERROR : Set ATK-MD0430 module LCD scan direction failed
+*               ATK_MD0430_EINVAL: Invalid argument
  */
 uint8_t atk_md0430_set_scan_dir(atk_md0430_lcd_scan_dir_t scan_dir)
 {
@@ -1070,13 +1070,13 @@ uint8_t atk_md0430_set_scan_dir(atk_md0430_lcd_scan_dir_t scan_dir)
 }
 
 /**
- * @brief       设置ATK-MD0430模块LCD显示方向
- * @param       disp_dir: ATK_MD0430_LCD_DISP_DIR_0  : LCD顺时针旋转0°显示内容
- *                        ATK_MD0430_LCD_DISP_DIR_90 : LCD顺时针旋转90°显示内容
- *                        ATK_MD0430_LCD_DISP_DIR_180: LCD顺时针旋转180°显示内容
- *                        ATK_MD0430_LCD_DISP_DIR_270: LCD顺时针旋转270°显示内容
- * @retval      ATK_MD0430_EOK   : 设置ATK-MD0430模块LCD显示方向成功
- *              ATK_MD0430_EINVAL: 传入参数错误
+ * @brief       Set ATK-MD0430 module LCD display orientation
+ * @param       disp_dir: ATK_MD0430_LCD_DISP_DIR_0  : Rotate LCD clockwise by 0 degrees
+ *                        ATK_MD0430_LCD_DISP_DIR_90 : Rotate LCD clockwise by 90 degrees
+ *                        ATK_MD0430_LCD_DISP_DIR_180: Rotate LCD clockwise by 180 degrees
+ *                        ATK_MD0430_LCD_DISP_DIR_270: Rotate LCD clockwise by 270 degrees
+ * @retval      ATK_MD0430_EOK   : Set ATK-MD0430 module LCD display orientation succeeded
+ *              ATK_MD0430_EINVAL: Invalid argument
  */
 uint8_t atk_md0430_set_disp_dir(atk_md0430_lcd_disp_dir_t disp_dir)
 {
@@ -1119,9 +1119,9 @@ uint8_t atk_md0430_set_disp_dir(atk_md0430_lcd_disp_dir_t disp_dir)
 }
 
 /**
- * @brief       获取ATK-MD0430模块LCD扫描方向
- * @param       无
- * @retval      ATK-MD0430模块LCD扫描方向
+ * @brief       Get ATK-MD0430 module LCD scan direction
+ * @param       None
+ * @retval      ATK-MD0430 module LCD scan direction
  */
 atk_md0430_lcd_scan_dir_t atk_md0430_get_scan_dir(void)
 {
@@ -1129,9 +1129,9 @@ atk_md0430_lcd_scan_dir_t atk_md0430_get_scan_dir(void)
 }
 
 /**
- * @brief       获取ATK-MD0430模块LCD显示方向
- * @param       无
- * @retval      ATK-MD0430模块LCD显示方向
+ * @brief       Get ATK-MD0430 module LCD display orientation
+ * @param       None
+ * @retval      ATK-MD0430 module LCD display orientation
  */
 atk_md0430_lcd_disp_dir_t atk_md0430_get_disp_dir(void)
 {
@@ -1139,13 +1139,13 @@ atk_md0430_lcd_disp_dir_t atk_md0430_get_disp_dir(void)
 }
 
 /**
- * @brief       ATK-MD0430模块LCD区域填充
- * @param       xs   : 区域起始X坐标
- *              ys   : 区域起始Y坐标
- *              xe   : 区域终止X坐标
- *              ye   : 区域终止Y坐标
- *              color: 区域填充颜色
- * @retval      无
+ * @brief       ATK-MD0430 module fill an LCD region
+ * @param       xs   : region start X coordinate
+ *              ys   : region start Y coordinate
+ *              xe   : region end X coordinate
+ *              ye   : region end Y coordinate
+ *              color: region fill color
+ * @retval      None
  */
 void atk_md0430_fill(uint16_t xs, uint16_t ys, uint16_t xe, uint16_t ye, uint16_t color)
 {
@@ -1165,9 +1165,9 @@ void atk_md0430_fill(uint16_t xs, uint16_t ys, uint16_t xe, uint16_t ye, uint16_
 }
 
 /**
- * @brief       ATK-MD0430模块LCD清屏
- * @param       color: 清屏颜色
- * @retval      无
+ * @brief       ATK-MD0430 module clear the LCD
+ * @param       color: clear color
+ * @retval      None
  */
 void atk_md0430_clear(uint16_t color)
 {
@@ -1175,11 +1175,11 @@ void atk_md0430_clear(uint16_t color)
 }
 
 /**
- * @brief       ATK-MD0430模块LCD画点
- * @param       x    : 待画点的X坐标
- *              y    : 待画点的Y坐标
- *              color: 待画点的颜色
- * @retval      无
+ * @brief       ATK-MD0430 module draw an LCD pixel
+ * @param       x    : pixel X coordinate
+ *              y    : pixel Y coordinate
+ *              color: pixel color
+ * @retval      None
  */
 void atk_md0430_draw_point(uint16_t x, uint16_t y, uint16_t color)
 {
@@ -1190,10 +1190,10 @@ void atk_md0430_draw_point(uint16_t x, uint16_t y, uint16_t color)
 }
 
 /**
- * @brief       ATK-MD0430模块LCD读点
- * @param       x    : 待读点的X坐标
- *              y    : 待读点的Y坐标
- * @retval      待读点的颜色
+ * @brief       ATK-MD0430 module read an LCD pixel
+ * @param       x    : pixel X coordinate
+ *              y    : pixel Y coordinate
+ * @retval      pixel color
  */
 uint16_t atk_md0430_read_point(uint16_t x, uint16_t y)
 {
@@ -1222,13 +1222,13 @@ uint16_t atk_md0430_read_point(uint16_t x, uint16_t y)
 }
 
 /**
- * @brief       ATK-MD0430模块LCD画线段
- * @param       x1   : 待画线段端点1的X坐标
- *              y1   : 待画线段端点1的Y坐标
- *              x2   : 待画线段端点2的X坐标
- *              y2   : 待画线段端点2的Y坐标
- *              color: 待画线段的颜色
- * @retval      无
+ * @brief       ATK-MD0430 module draw an LCD line
+ * @param       x1   : line endpoint 1 X coordinate
+ *              y1   : line endpoint 1 Y coordinate
+ *              x2   : line endpoint 2 X coordinate
+ *              y2   : line endpoint 2 Y coordinate
+ *              color: line color
+ * @retval      None
  */
 void atk_md0430_draw_line(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2, uint16_t color)
 {
@@ -1267,13 +1267,13 @@ void atk_md0430_draw_line(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2, ui
 }
 
 /**
- * @brief       ATK-MD0430模块LCD画矩形框
- * @param       x1   : 待画矩形框端点1的X坐标
- *              y1   : 待画矩形框端点1的Y坐标
- *              x2   : 待画矩形框端点2的X坐标
- *              y2   : 待画矩形框端点2的Y坐标
- *              color: 待画矩形框的颜色
- * @retval      无
+ * @brief       ATK-MD0430 module draw an LCD rectangle outline
+ * @param       x1   : rectangle endpoint 1 X coordinate
+ *              y1   : rectangle endpoint 1 Y coordinate
+ *              x2   : rectangle endpoint 2 X coordinate
+ *              y2   : rectangle endpoint 2 Y coordinate
+ *              color: rectangle outline color
+ * @retval      None
  */
 void atk_md0430_draw_rect(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2, uint16_t color)
 {
@@ -1284,12 +1284,12 @@ void atk_md0430_draw_rect(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2, ui
 }
 
 /**
- * @brief       ATK-MD0430模块LCD画圆形框
- * @param       x    : 待画圆形框原点的X坐标
- *              y    : 待画圆形框原点的Y坐标
- *              r    : 待画圆形框的半径
- *              color: 待画圆形框的颜色
- * @retval      无
+ * @brief       ATK-MD0430 module draw an LCD circle outline
+ * @param       x    : circle center X coordinate
+ *              y    : circle center Y coordinate
+ *              r    : circle radius
+ *              color: circle outline color
+ * @retval      None
  */
 void atk_md0430_draw_circle(uint16_t x, uint16_t y, uint16_t r, uint16_t color)
 {
@@ -1328,13 +1328,13 @@ void atk_md0430_draw_circle(uint16_t x, uint16_t y, uint16_t r, uint16_t color)
 }
 
 /**
- * @brief       ATK-MD0430模块LCD显示1个字符
- * @param       x    : 待显示字符的X坐标
- *              y    : 待显示字符的Y坐标
- *              ch   : 待显示字符
- *              font : 待显示字符的字体
- *              color: 待显示字符的颜色
- * @retval      无
+ * @brief       ATK-MD0430 module display one character
+ * @param       x    : character X coordinate
+ *              y    : character Y coordinate
+ *              ch   : character to display
+ *              font : character font
+ *              color: character color
+ * @retval      None
  */
 void atk_md0430_show_char(uint16_t x, uint16_t y, char ch, atk_md0430_lcd_font_t font, uint16_t color)
 {
@@ -1426,16 +1426,16 @@ void atk_md0430_show_char(uint16_t x, uint16_t y, char ch, atk_md0430_lcd_font_t
 }
 
 /**
- * @brief       ATK-MD0430模块LCD显示字符串
- * @note        会自动换行和换页
- * @param       x     : 待显示字符串的X坐标
- *              y     : 待显示字符串的Y坐标
- *              width : 待显示字符串的显示高度
- *              height: 待显示字符串的显示宽度
- *              str   : 待显示字符串
- *              font  : 待显示字符串的字体
- *              color : 待显示字符串的颜色
- * @retval      无
+ * @brief       ATK-MD0430 module display a string
+ * @note        Wraps lines and pages automatically
+ * @param       x     : string X coordinate
+ *              y     : string Y coordinate
+ *              width : string display height
+ *              height: string display width
+ *              str   : string to display
+ *              font  : string font
+ *              color : string color
+ * @retval      None
  */
 void atk_md0430_show_string(uint16_t x, uint16_t y, uint16_t width, uint16_t height, char *str, atk_md0430_lcd_font_t font, uint16_t color)
 {
@@ -1513,16 +1513,16 @@ void atk_md0430_show_string(uint16_t x, uint16_t y, uint16_t width, uint16_t hei
 }
 
 /**
- * @brief       ATK-MD0430模块LCD显示数字，可控制显示高位0
- * @param       x    : 待显示数字的X坐标
- *              y    : 待显示数字的Y坐标
- *              num  : 待显示数字
- *              len  : 待显示数字的位数
- *              mode : ATK_MD0430_NUM_SHOW_NOZERO: 数字高位0不显示
- *                     ATK_MD0430_NUM_SHOW_ZERO  : 数字高位0显示
- *              font : 待显示数字的字体
- *              color: 待显示数字的颜色
- * @retval      无
+ * @brief       ATK-MD0430 module display a number with optional leading zeros
+ * @param       x    : number X coordinate
+ *              y    : number Y coordinate
+ *              num  : number to display
+ *              len  : number of digits
+ *              mode : ATK_MD0430_NUM_SHOW_NOZERO: Hide leading zeros
+ *                     ATK_MD0430_NUM_SHOW_ZERO  : Show leading zeros
+ *              font : number font
+ *              color: number color
+ * @retval      None
  */
 void atk_md0430_show_xnum(uint16_t x, uint16_t y, uint32_t num, uint8_t len, atk_md0430_num_mode_t mode, atk_md0430_lcd_font_t font, uint16_t color)
 {
@@ -1607,14 +1607,14 @@ void atk_md0430_show_xnum(uint16_t x, uint16_t y, uint32_t num, uint8_t len, atk
 }
 
 /**
- * @brief       ATK-MD0430模块LCD显示数字，不显示高位0
- * @param       x    : 待显示数字的X坐标
- *              y    : 待显示数字的Y坐标
- *              num  : 待显示数字
- *              len  : 待显示数字的位数
- *              font : 待显示数字的字体
- *              color: 待显示数字的颜色
- * @retval      无
+ * @brief       ATK-MD0430 module display a number without leading zeros
+ * @param       x    : number X coordinate
+ *              y    : number Y coordinate
+ *              num  : number to display
+ *              len  : number of digits
+ *              font : number font
+ *              color: number color
+ * @retval      None
  */
 void atk_md0430_show_num(uint16_t x, uint16_t y, uint32_t num, uint8_t len, atk_md0430_lcd_font_t font, uint16_t color)
 {
@@ -1622,14 +1622,14 @@ void atk_md0430_show_num(uint16_t x, uint16_t y, uint32_t num, uint8_t len, atk_
 }
 
 /**
- * @brief       ATK-MD0430模块LCD图片
- * @note        图片取模方式: 水平扫描、RGB565、高位在前
- * @param       x     : 待显示图片的X坐标
- *              y     : 待显示图片的Y坐标
- *              width : 待显示图片的宽度
- *              height: 待显示图片的高度
- *              pic   : 待显示图片数组首地址
- * @retval      无
+ * @brief       ATK-MD0430 module display an LCD image
+ * @note        Image format: horizontal scan, RGB565, high byte first
+ * @param       x     : image X coordinate
+ *              y     : image Y coordinate
+ *              width : image width
+ *              height: image height
+ *              pic   : pointer to image data
+ * @retval      None
  */
 void atk_md0430_show_pic(uint16_t x, uint16_t y, uint16_t width, uint16_t height, uint8_t *pic)
 {

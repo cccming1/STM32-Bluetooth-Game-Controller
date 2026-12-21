@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Controller connection test</title>
+<style>
+:root{--bg:#0b0a16;--panel:#161428;--line:#2d2a48;--text:#f2f2fa;--dim:#a3a0c0;--cyan:#19e3ee;--pink:#ff4b91;--green:#42e07c}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,sans-serif}
+main{max-width:960px;margin:0 auto;padding:28px 20px 48px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:15px;margin:0 0 12px;color:var(--dim);font-weight:600}
+p{margin:0}.dim{color:var(--dim)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0}
+button{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 16px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--cyan)}button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+button.main{background:var(--cyan);border-color:var(--cyan);color:#04191b;font-weight:600}
+#result{padding:12px 16px;border-radius:8px;background:var(--panel);border:1px solid var(--line);margin-bottom:20px}
+#result.ok{border-color:var(--green)}#result.bad{border-color:var(--pink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:20px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;min-width:0}
+ol{list-style:none;margin:0;padding:0}li{display:flex;gap:10px;padding:5px 0;color:var(--dim)}
+li::before{content:"○";width:1em}li.ok{color:var(--text)}li.ok::before{content:"✓";color:var(--green)}li.bad::before{content:"✕";color:var(--pink)}
+svg{display:block;width:100%;max-width:210px;margin:0 auto 10px}
+.num{font-variant-numeric:tabular-nums;text-align:center}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.key{border:1px solid var(--line);border-radius:8px;padding:14px 6px;text-align:center;color:var(--dim)}
+.key.on{color:#04191b;font-weight:600;background:var(--c);border-color:var(--c)}
+pre{margin:0;height:190px;overflow:auto;font:13px/1.6 ui-monospace,Menlo,monospace;white-space:pre-wrap}
+.wide{margin-top:20px}.wide .bar{margin:0 0 12px}
+</style>
+<main>
+<h1>Controller connection test</h1>
+<p class="dim">Close the BLE terminal and LightBlue on your phone. Wait for BLE READY on the controller, then connect.</p>
+<div class="bar">
+  <button class="main" id="connect">Connect controller</button>
+  <button id="all">Not listed? Show all devices</button>
+  <button id="disconnect" disabled>Disconnect</button>
+</div>
+<p id="result" role="status">Not connected yet.</p>
+<div class="grid">
+  <section><h2>Connection steps</h2><ol>
+    <li id="s-browser">Browser supports Bluetooth</li><li id="s-picked">Device selected</li><li id="s-linked">Bluetooth connected</li>
+    <li id="s-subscribed">Controller data channels found</li><li id="s-pong">Sent HI and received PONG</li><li id="s-data">Controller data received</li>
+  </ol></section>
+  <section><h2>Tilt</h2>
+    <svg viewBox="-75 -75 150 150" aria-hidden="true"><circle r="67" fill="none" stroke="#a3a0c0"/><path d="M-74 0H74M0-74V74" stroke="#2d2a48"/><circle id="dot" r="7" fill="#19e3ee"/></svg>
+    <p class="num" id="tilt">X —　Y —</p>
+    <p class="num dim" id="rate">0 lines / second</p>
+  </section>
+  <section><h2>Buttons and status</h2><div class="keys">
+    <div class="key" id="k-jump" style="--c:var(--cyan)">A Jump</div><div class="key" id="k-fire" style="--c:var(--pink)">B Fire</div>
+    <div class="key" id="k-paused" style="--c:#f2c14b">Pause</div><div class="key" id="k-ready" style="--c:var(--green)">Not calibrated</div>
+  </div><p class="dim" id="seen" style="margin-top:12px">Detected presses: Jump 0, Fire 0</p></section>
+</div>
+<section class="wide"><h2>Traffic log</h2>
+  <div class="bar" id="commands"><button disabled>HI</button><button disabled>STATUS</button><button disabled>EVENT</button><button disabled>STREAM</button><button disabled>STOP</button></div>
+  <pre id="log" tabindex="0" aria-label="Traffic log"></pre>
+</section>
+</main>
+<script src="../shared/controller.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const pad = new MotionPad();
+const counts = { jump: 0, fire: 0 };
+let previous = {}, stamps = [], busy = false, reached = '';
+const steps = ['picked', 'linked', 'subscribed', 'pong', 'data'];
+
+function result(text, kind = '') { $('result').textContent = text; $('result').className = kind; }
+function log(text) {
+  const el = $('log'), end = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
+  const rows = (el.textContent + new Date().toTimeString().slice(0, 8) + '  ' + text + '\n').split('\n');
+  el.textContent = rows.slice(-200).join('\n');
+  if (end) el.scrollTop = el.scrollHeight;
+}
+function step(name) { reached = name; $('s-' + name).className = 'ok'; }
+function buttons() {
+  $('connect').disabled = $('all').disabled = busy || pad.connected || !navigator.bluetooth;
+  $('disconnect').disabled = !pad.connected;
+  for (const b of $('commands').children) b.disabled = busy || !pad.connected;
+}
+function show(s) {
+  const size = Math.hypot(s.x, s.y), r = size ? Math.min(size, 90) / 90 * 60 / size : 0;
+  $('dot').setAttribute('cx', s.x * r); $('dot').setAttribute('cy', -s.y * r);
+  $('tilt').textContent = `X ${s.x}°　Y ${s.y}°`;
+  for (const k of ['jump', 'fire', 'paused', 'ready']) $('k-' + k).classList.toggle('on', s[k]);
+  $('k-ready').textContent = s.ready ? 'Calibrated' : 'Not calibrated';
+  for (const k of ['jump', 'fire']) if (s[k] && !previous[k]) counts[k]++;
+  previous = s;
+  $('seen').textContent = `Detected presses: Jump ${counts.jump}, Fire ${counts.fire}`;
+}
+function explain(e) {
+  if (e.message === 'NO_PONG') return 'Connected, but HI received no PONG. Check that you selected the controller and its screen says CONNECTED, then retry.';
+  if (e.name === 'NotFoundError' && reached === '') return 'No device selected. If the controller is missing, click Show all devices and disconnect the BLE terminal and LightBlue.';
+  if (e.name === 'NotFoundError') return 'This device has no controller data channels. Select the controller and retry.';
+  if (e.name === 'SecurityError') return 'Bluetooth is unavailable. Open this page using launch_controller_test.command instead of opening the HTML file directly.';
+  if (e.name === 'NetworkError') return 'Bluetooth connection failed. Close other controller clients, move closer, and retry.';
+  return 'Connection failed.';
+}
+async function connect(all) {
+  busy = true; reached = ''; for (const s of steps) $('s-' + s).className = ''; buttons();
+  result('Connecting: select the controller in the device picker (usually ATK-BLE02).');
+  try { await pad.connect(all); }
+  catch (e) {
+    const next = steps[steps.indexOf(reached) + 1]; if (next) $('s-' + next).className = 'bad';
+    result(explain(e) + ` (${e.name}: ${e.message})`, 'bad'); log('Error ' + e.name + ': ' + e.message);
+  }
+  busy = false; buttons();
+}
+$('connect').onclick = () => connect(false);
+$('all').onclick = () => connect(true);
+$('disconnect').onclick = () => pad.disconnect();
+$('commands').onclick = e => {
+  if (e.target.tagName !== 'BUTTON') return;
+  const c = e.target.textContent; log('Sent: ' + c);
+  pad.send(c).catch(err => log('Send failed: ' + err.message));
+};
+pad.addEventListener('step', e => step(e.detail));
+pad.addEventListener('line', e => log('Received: ' + e.detail));
+pad.addEventListener('state', e => {
+  const s = e.detail; stamps.push(performance.now()); step('data'); show(s);
+  result(s.ready ? 'Chrome is receiving controller data. Tilt the controller and press A and B to check the indicators.'
+    : 'Chrome is receiving controller data. Tap ZERO on the controller to enable the buttons.', 'ok');
+});
+pad.addEventListener('stale', () => { show(pad.state); result('Connected, but no data for over 0.5 seconds. Buttons have been released automatically.', 'bad'); });
+pad.addEventListener('disconnected', () => { show(pad.state); log('Disconnected'); if (!busy) result('Controller disconnected. Buttons released automatically. You can reconnect.'); buttons(); });
+setInterval(() => { const now = performance.now(); stamps = stamps.filter(t => now - t < 2000); $('rate').textContent = `${Math.round(stamps.length / 2)} lines / second`; }, 500);
+
+(async () => {
+  if (!navigator.bluetooth) { $('s-browser').className = 'bad'; result('This browser does not support Bluetooth. Open this page in Chrome.', 'bad'); }
+  else if (navigator.bluetooth.getAvailability && !await navigator.bluetooth.getAvailability()) {
+    $('s-browser').className = 'bad'; result('Chrome cannot access Bluetooth. Enable Bluetooth and allow Google Chrome in System Settings > Privacy & Security > Bluetooth, then reload.', 'bad');
+  } else $('s-browser').className = 'ok';
+  buttons();
+})();
+</script>
+</html>

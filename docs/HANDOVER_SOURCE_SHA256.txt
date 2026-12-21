@@ -1,0 +1,12 @@
+# Source snapshot after English localization, 2026-12-21
+4d47114ec39efb3d5ba038e360315ad5e8a07897a6e5ed5274d95a31f8fc8b88  Bluetooth Game Controller.ioc
+9cc47896bffaa97b5236c96ababcd15b30b3cac167a5a4ea69c4b29fdeb3ef24  Core/Src/main.c
+e6468932b2461f80efc290846cdf4e5be6e608dd06a4646349a873b20bf0c33c  Core/Src/IMU/imu.c
+c22c16475996e7341160f8692845cd0abe743c1880c5429b80d39586afa8df2c  Core/Src/IMU/imu_bus.c
+a7f5b8062f65f5937997350c1a2ca48ec0fc3f1347da98485332fc7135879ed4  Core/Src/IMU/imu_math.c
+14fd6c4e16bdb5fe448f78b66a060feb0bcedea98f3f07ec989aa5f85c4646f6  Core/Src/Screen/controller_ui.c
+a25009569e820e84eaae84387928fbe9c862c2df23e0f323bd4afabb58df0e1d  Core/Src/BLE/ble.c
+ea808358368e7988e328598cec7fca5041d7617469907453832531a2e90ff0fd  Core/Src/BLE/ble.h
+fbd80d695ada10dcd5a783ed7b70b51b03d618ec751d383e8210c174002255a3  Core/Src/Link/controller_link.c
+fcaf3ce665dd3241b2a429f1d65a7f48539642b01cb1d82b5cedad052729c63a  Core/Src/Link/controller_link.h
+bbcfc488e168a5e6f32e4d158c1452bad8dbd9981ae76196bee8b247c333f20d  ble-terminal/ble_terminal.py

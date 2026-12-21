@@ -29,7 +29,7 @@ A failed start or a bus error is retried every 2s; 3s without data restarts the 
 too. The captured neutral and its lock are kept. Tilt is gravity based and stays valid;
 yaw (serial log only) starts again from zero.
 Bus recovery always gives 9 clocks: an MCU-only reset can stop the sensor mid-byte,
-where SDA high may be just a data bit. `自动测试/tests_imu_bus` checks every such point.
+where SDA high may be just a data bit. `tests/tests_imu_bus` checks every such point.
 
 ## One neutral capture per boot
 

@@ -1,65 +1,91 @@
-# Bluetooth Game Controller
+# STM32 Bluetooth Game Controller
 
-很久没打开这个项目，先看 **[项目复盘](文档/项目复盘.md)**。
+A handheld motion controller built around an STM32F103ZET6, an ATK-MS6DSV IMU,
+an ATK-MD0430 / GT911 touchscreen, and an ATK-BLE02 BLE UART module.
+Tilt steers the player; touchscreen pads provide jump, fire, and pause.
+The companion **Forest Runner** game connects directly from Chrome using Web Bluetooth.
+The user has confirmed that the complete hardware-to-game interaction works.
 
-当前协同入口：**[PROJECT_STATUS.md](文档/PROJECT_STATUS.md)**；操作历史：[DEVELOPMENT_LOG.md](文档/DEVELOPMENT_LOG.md)。
+Returning to the project? Start with the [project recap](docs/PROJECT_RECAP.md).
+Wiring and usage notes are in [docs/modules](docs/modules/).
+Repository updates are recorded in the [changelog](docs/CHANGELOG.md).
 
-## 文件夹说明
+## Run the game
 
-| 位置 | 内容 |
+1. Power the controller and wait for **BLE READY**.
+2. Double-click [launch_forest_runner.command](web/forest-runner/launch_forest_runner.command) on macOS.
+3. In Chrome, click **Connect controller** and select the ATK-BLE02.
+4. Hold the controller in a comfortable neutral grip, tap **ZERO**, and remain still
+   until calibration finishes. Press **A** to start.
+5. Tilt to steer, tap A to jump, and hold B to fire. PAUSE / RESUME controls the game.
+
+Keep the launcher terminal open while playing. Only one BLE client can use the
+controller at a time; close LightBlue, the BLE terminal, and other test pages first.
+The pages need a browser with Web Bluetooth support; use Chrome on this Mac.
+No virtual serial port or Python-to-browser bridge is required.
+
+## Repository layout
+
+| Location | Contents |
 |---|---|
-| `网页/森林快跑游戏/` | 网页游戏，双击里面的 **启动森林快跑.command**；含概念图 |
-| `网页/手柄测试页/` | 手柄连接测试，双击里面的 **启动手柄测试页.command** |
-| `网页/公用/` | 上面两个网页共用的连接代码和本机服务 |
-| `蓝牙终端/` | 蓝牙文字调试，双击里面的 **启动蓝牙终端.command** |
-| `文档/` | 项目复盘、开发日志、当前进度与交接、字体许可；`模块备忘录/` 是姿态、蓝牙、触摸屏的接线和用法 |
-| `固件/` | 编译好的 STABLE8-R4，可直接烧录 |
-| `自动测试/` | 固件编译检查和各模块测试 |
-| `Core/` `Drivers/` `Debug/` 及根目录其他文件 | CubeIDE 工程，**不要移动或改名** |
+| `web/forest-runner/` | Game, launcher, and visual concepts |
+| `web/controller-test/` | Step-by-step BLE connection and input test page |
+| `web/shared/` | Shared BLE client, local web server, and launcher helper |
+| `ble-terminal/` | Python BLE UART terminal and macOS launcher |
+| `firmware/` | Ready-to-flash STABLE8-R4 HEX image |
+| `tests/` | Firmware build checks, host module tests, and headless browser tests |
+| `docs/` | Project recap, module notes, source checksums, and font license |
+| `Core/`, `Drivers/`, root project files | STM32CubeIDE firmware project; keep these names |
 
-STM32F103ZET6 motion controller with ATK-MD0430/GT911 TFT, ATK-MS6DSV IMU
-and ATK-BLE02 BLE UART module. Independent from the Somnia source project.
+Machine-specific launch configurations, debug ELF files, and private development
+logs are excluded from the public repository. CubeIDE generates `Debug/` locally.
 
-## Landscape controller
+## Controller behavior
 
-800x480 landscape UI: cyan A/JUMP pad on the left, magenta B/FIRE on the right,
-gravity-based circular tilt indicator in the middle, BLE link state and PAUSE/RESUME above.
-No direction keys; movement uses tilt. Tilt/buttons are sent over BLE as text
-(Core/Src/Link/README.md) and read directly by the Chrome pages in 网页/, without a PC bridge.
+The 800x480 landscape UI has a cyan A/JUMP pad, a magenta B/FIRE pad, a central
+circular tilt indicator, BLE status, and PAUSE / RESUME. No directional pad is used.
+The indicator reaches its outer limit at approximately 90 degrees of inclination.
 
-Each hardware boot allows one successful ZERO capture. Hold the controller steady
-in its neutral grip and tap ZERO, then hold still while AVERAGING for about 1s
-(longer immediately after boot). On success the button disappears for this boot,
-and the central attitude group moves down to center between the action pads.
-Failed/stale-sample attempts keep ZERO available. Restart the MCU to choose another
-neutral. There is no flash write. Reinitializing IMU/UI cannot unlock calibration.
+Each MCU boot allows one successful ZERO capture. Hold still for approximately
+1-3 seconds. On success the ZERO button disappears and the central indicator moves
+down between the pads. Failed requests can be retried; restart the MCU to select
+another neutral pose. Calibration is held in RAM and never written to flash.
 
-Pad touch states support simultaneous JUMP/FIRE. Feedback is shown while held;
-actions are suppressed before calibration, while paused, on stale IMU data, or
-on touch errors/timeouts. ControllerUI_Buttons and ControllerUI_IsPaused expose
-local state for a future game protocol. PAUSE currently controls local state only.
-BLE status reflects driver ready + historical STA level, not PC application ACK.
+Both action pads may be held together. Button outputs are suppressed before
+calibration, while paused, when IMU data is invalid, or after touch errors/timeouts.
+BLE READY means initialization succeeded; CONNECTED reflects the module link pin,
+not an application-level delivery acknowledgement.
 
-## Build / test
+Tilt and buttons are transmitted as fixed-length text lines. See the
+[wire protocol](Core/Src/Link/README.md).
 
-1. Right-click this project in CubeIDE -> Refresh, then Project -> Build Project.
-2. Download through ST-Link/SWD; open USART1 at 115200 8N1, reset to capture IMU logs.
-3. Check landscape screen and touch alignment, ZERO once, then press both pads.
-4. IMU runs at configured SFLP 15Hz with accel/gyro at 30Hz, prints up to 10Hz. Screen/BLE UART logs stay muted.
+## Firmware build and checks
 
-Host checks: `python3 自动测试/check_build.py`, `python3 自动测试/test_imu_host.py`,
-`python3 自动测试/test_ble_host.py`, `python3 自动测试/test_link_host.py`,
-`python3 自动测试/test_controller_host.py`. The last produces framebuffer PPM previews
-and validates UI bounds and input state; it does not emulate physical LCD/I2C timing.
+1. Import the project containing `Bluetooth Game Controller.ioc` into STM32CubeIDE.
+2. Refresh the project, then build it before downloading through ST-Link / SWD.
+3. Open USART1 at **115200 8N1** and reset. The marker should read
+   `IMU FW: STABLE8-R4 CPU=8MHz`.
+4. Verify the landscape UI, calibrate once, and test both action pads.
 
-Clock is restored to the original generated HSI 8MHz baseline. The experimental
-AppClock_Init hook is disabled: main.c does not call it. The unused helper is retained
-for history only. No external crystal, UART pin or .ioc changes are needed.
-SFLP is conservatively 15Hz with accel/gyro at 30Hz. Latest-frame processing and FIFO recovery remain enabled.
-Current hardware results and open checks are in 文档/PROJECT_STATUS.md.
-See Core/Src/Screen/README.md and Core/Src/IMU/README.md for details.
-Development changes and physical results are tracked in 文档/DEVELOPMENT_LOG.md.
+The current clock is internal HSI **8MHz**. The experimental `AppClock_Init` call
+is disabled. Accel/gyro run at 30Hz, SFLP at 15Hz, and UI / serial / BLE streaming
+are scheduled at about 10Hz. Latest-frame processing and FIFO recovery are enabled.
 
-Current marker: IMU FW: STABLE8-R4 CPU=8MHz. ZERO averaging now asks for 1-3s
-of stillness. BLE READY means the module is initialized and awaiting a wireless
-link; CONNECTED requires the link indication. Capture is still once per boot.
+Run from the repository root:
+
+```sh
+python3 tests/check_build.py
+python3 tests/test_imu_host.py
+python3 tests/test_ble_host.py
+python3 tests/test_link_host.py
+python3 tests/test_controller_host.py
+python3 tests/test_game_host.py
+python3 ble-terminal/ble_terminal.py --self-test
+```
+
+Host tests use simulated peripherals and do not establish physical bus timing or
+wireless latency. R4 hardware evidence includes 10 successful resets out of 10 and
+a two-minute continuous IMU run. The user also confirmed real controller gameplay.
+Long-duration drift, power consumption, and end-to-end wireless latency remain
+unmeasured. See [IMU notes](Core/Src/IMU/README.md) and
+[display notes](Core/Src/Screen/README.md) for implementation details.

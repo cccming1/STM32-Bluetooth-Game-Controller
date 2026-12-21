@@ -1,5 +1,5 @@
 /* 8x16 ASCII bitmap derived from DejaVu Sans Mono Bold.
- * See 文档/fonts/LICENSE_DEJAVU for the font license. */
+ * See docs/fonts/LICENSE_DEJAVU for the font license. */
 #include <stdint.h>
 const uint8_t controller_font[95][16]={
     {0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00},
